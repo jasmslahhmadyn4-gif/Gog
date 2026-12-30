@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f5c4d">
+<link rel="icon" href="icon-192.png">
+<title>محاسب – كاشير ومخزون</title>
+<style>
+:root{--bg:#f2f4f0;--card:#fff;--ink:#16241f;--mute:#667570;--line:#dde3dc;--acc:#0f5c4d;--accink:#fff;--warn:#c0392b;--amber:#e0a100;--ok:#1d7a4f;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111a17;--card:#1a2622;--ink:#e8efeb;--mute:#93a39d;--line:#2b3a35;--acc:#3fb394;--accink:#06201a;--warn:#ff7b6b;--ok:#5fd09a}}
+:root[data-theme="dark"]{--bg:#111a17;--card:#1a2622;--ink:#e8efeb;--mute:#93a39d;--line:#2b3a35;--acc:#3fb394;--accink:#06201a;--warn:#ff7b6b;--ok:#5fd09a}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Cairo,Tahoma,Arial,sans-serif;font-size:16px;padding-bottom:80px}
+header{padding:14px 16px 6px;display:flex;justify-content:space-between;align-items:baseline}
+h1{font-size:20px;margin:0;font-weight:800}
+.sub{color:var(--mute);font-size:13px}
+main{padding:8px 14px;max-width:640px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+h2{font-size:16px;margin:0 0 10px;font-weight:800}
+input{width:100%;font:inherit;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);margin-bottom:8px}
+input:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.row{display:flex;gap:8px}.row>*{flex:1}
+button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:11px 14px;background:var(--acc);color:var(--accink);cursor:pointer}
+button.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.sm{padding:5px 10px;font-size:14px}
+button.del{background:transparent;color:var(--warn);border:1px solid var(--line)}
+.big{font-size:18px;padding:15px;width:100%}
+.item{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border:0}
+.item .n{flex:1}.item .n small{display:block;color:var(--mute);font-size:13px}
+.qty{display:flex;align-items:center;gap:6px}.qty b{min-width:22px;text-align:center}
+.total{display:flex;justify-content:space-between;font-size:22px;font-weight:800;padding:10px 0}
+.empty{color:var(--mute);text-align:center;padding:18px 4px}
+.stat{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+.stat:last-child{border:0}.pos{color:var(--ok);font-weight:800}.neg{color:var(--warn);font-weight:800}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;background:none;color:var(--mute);border-radius:0;padding:12px 2px;font-size:14px}
+nav button.on{color:var(--acc);box-shadow:inset 0 3px 0 var(--acc)}
+#scan{position:fixed;inset:0;background:#000d;z-index:20;display:none;flex-direction:column;justify-content:center;padding:16px}
+#scan.show{display:flex}
+#reader{width:100%;max-width:480px;margin:auto;border-radius:12px;overflow:hidden;background:#000}
+#scan p{color:#fff;text-align:center}
+#toast{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:20px;z-index:30;display:none;font-size:14px}
+.low{color:var(--warn)}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header><h1>محاسب</h1><span class="sub" id="today"></span></header>
+<main>
+<section id="t-sale">
+  <div class="card">
+    <button class="big" id="scanSale">📷 امسح منتج بالكاميرا</button>
+    <div class="row" style="margin-top:8px"><input id="manual" inputmode="numeric" placeholder="أو اكتب الباركود يدويًا" style="margin:0"><button class="alt" id="manualAdd" style="flex:0 0 auto">إضافة</button></div>
+  </div>
+  <div class="card"><h2>الفاتورة الحالية</h2><div id="cart"></div>
+    <div class="total"><span>الإجمالي</span><span id="sum">0</span></div>
+    <button class="big" id="pay">إتمام البيع</button>
+    <button class="alt" id="clear" style="width:100%;margin-top:8px">إفراغ الفاتورة</button></div>
+</section>
+
+<section id="t-prod" class="hide">
+  <div class="card"><h2 id="pTitle">منتج جديد</h2>
+    <div class="row"><input id="pCode" placeholder="الباركود" inputmode="numeric"><button id="scanProd" style="flex:0 0 auto;height:44px">📷</button></div>
+    <input id="pName" placeholder="اسم المنتج">
+    <div class="row"><input id="pPrice" type="number" inputmode="decimal" placeholder="سعر البيع"><input id="pCost" type="number" inputmode="decimal" placeholder="سعر التكلفة"></div>
+    <input id="pStock" type="number" inputmode="numeric" placeholder="الكمية في المخزون">
+    <button class="big" id="pSave">حفظ المنتج</button></div>
+  <div class="card"><h2>المنتجات</h2><input id="q" placeholder="بحث بالاسم أو الباركود"><div id="plist"></div></div>
+</section>
+
+<section id="t-exp" class="hide">
+  <div class="card"><h2>مصروف جديد</h2><input id="eDesc" placeholder="الوصف (إيجار، كهرباء…)"><input id="eAmt" type="number" inputmode="decimal" placeholder="المبلغ"><button class="big" id="eSave">حفظ المصروف</button></div>
+  <div class="card"><h2>المصاريف</h2><div id="elist"></div></div>
+</section>
+
+<section id="t-rep" class="hide">
+  <div class="card"><div class="row"><button id="rToday">اليوم</button><button class="alt" id="rAll">الكل</button></div></div>
+  <div class="card" id="rep"></div>
+  <div class="card"><h2>مخزون منخفض</h2><div id="low"></div></div>
+  <div class="card"><h2>آخر الفواتير</h2><div id="sales"></div></div>
+  <button class="alt del" id="reset" style="width:100%">مسح كل البيانات</button>
+</section>
+</main>
+
+<div id="scan"><video id="reader" playsinline muted></video><p id="scanMsg">وجّه الكاميرا نحو الباركود</p><button class="alt" id="scanClose" style="background:#fff;color:#000">إغلاق</button></div>
+<div id="toast"></div>
+<nav>
+  <button class="on" data-t="sale">البيع</button><button data-t="prod">المنتجات</button><button data-t="exp">المصاريف</button><button data-t="rep">التقارير</button>
+</nav>
+
+<script>
+const KEY='mohaseb_v1';
+let D={products:[],sales:[],expenses:[]};
+try{const s=localStorage.getItem(KEY);if(s)D=JSON.parse(s)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){toast('تعذّر الحفظ في هذا المتصفح')}};
+const $=id=>document.getElementById(id);
+const fmt=n=>(Math.round(n*100)/100).toLocaleString('en-US');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let cart=[],editing=null,range='today',scanFor=null,scanner=null,lastCode='',lastAt=0;
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2200)}
+$('today').textContent=new Date().toLocaleDateString('ar',{weekday:'long',day:'numeric',month:'long'});
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  ['sale','prod','exp','rep'].forEach(t=>$('t-'+t).classList.toggle('hide',t!==b.dataset.t));
+  render();
+});
+
+/* ---------- Scanner ---------- */
+let stream=null,loop=null,det=null;
+async function openScan(target){
+  scanFor=target;
+  if(!('BarcodeDetector' in window)){toast('استخدم متصفح Chrome، أو اكتب الباركود يدويًا');return}
+  $('scan').classList.add('show');$('scanMsg').textContent='وجّه الكاميرا نحو الباركود';
+  try{
+    det=det||new BarcodeDetector();
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    const v=$('reader');v.srcObject=stream;await v.play();
+    loop=setInterval(async()=>{try{const r=await det.detect(v);if(r.length)onCode(r[0].rawValue)}catch(e){}},300);
+  }catch(e){$('scanMsg').textContent='تعذّر فتح الكاميرا. اسمح للمتصفح بالكاميرا، أو اكتب الباركود يدويًا.'}
+}
+function closeScan(){
+  $('scan').classList.remove('show');clearInterval(loop);
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+}
+$('scanClose').onclick=closeScan;
+function onCode(code){
+  const now=Date.now();
+  if(code===lastCode&&now-lastAt<1800)return;
+  lastCode=code;lastAt=now;
+  if(navigator.vibrate)navigator.vibrate(60);
+  if(scanFor==='prod'){closeScan();$('pCode').value=code;
+    const p=D.products.find(x=>x.code===code);if(p){startEdit(p.id);toast('المنتج موجود، يمكنك تعديله')}return}
+  addByCode(code); // stays open for continuous scanning
+}
+$('scanSale').onclick=()=>openScan('sale');
+$('scanProd').onclick=()=>openScan('prod');
+
+/* ---------- Sales ---------- */
+function addByCode(code){
+  code=String(code).trim();if(!code)return;
+  const p=D.products.find(x=>x.code===code);
+  if(!p){toast('منتج غير معروف: '+code);
+    if(scanFor==='sale'&&$('scan').classList.contains('show')){closeScan();}
+    document.querySelector('[data-t=prod]').click();$('pCode').value=code;$('pName').focus();return}
+  const c=cart.find(x=>x.id===p.id);
+  if(c)c.q++;else cart.push({id:p.id,q:1});
+  toast('تمت إضافة: '+p.name);renderCart();
+}
+$('manualAdd').onclick=()=>{addByCode($('manual').value);$('manual').value=''};
+$('manual').onkeydown=e=>{if(e.key==='Enter')$('manualAdd').click()};
+function renderCart(){
+  let sum=0;
+  $('cart').innerHTML=cart.length?cart.map(c=>{const p=D.products.find(x=>x.id===c.id);if(!p)return'';sum+=p.price*c.q;
+    return`<div class="item"><div class="n">${esc(p.name)}<small>${fmt(p.price)} × ${c.q} = ${fmt(p.price*c.q)}</small></div>
+    <div class="qty"><button class="alt sm" data-a="m" data-i="${c.id}">−</button><b>${c.q}</b><button class="alt sm" data-a="p" data-i="${c.id}">+</button></div></div>`}).join(''):'<div class="empty">الفاتورة فارغة. امسح أول منتج.</div>';
+  $('sum').textContent=fmt(sum);
+}
+$('cart').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=cart.find(x=>x.id===b.dataset.i);
+  c.q+=b.dataset.a==='p'?1:-1;if(c.q<=0)cart=cart.filter(x=>x!==c);renderCart()};
+$('clear').onclick=()=>{cart=[];renderCart()};
+$('pay').onclick=()=>{
+  if(!cart.length)return toast('الفاتورة فارغة');
+  const lines=[];let total=0,cost=0;
+  for(const c of cart){const p=D.products.find(x=>x.id===c.id);if(!p)continue;
+    if(p.stock<c.q&&!confirm(`المخزون من "${p.name}" ${p.stock} فقط. متابعة؟`))return;
+    lines.push({name:p.name,q:c.q,price:p.price,cost:p.cost});total+=p.price*c.q;cost+=p.cost*c.q;p.stock-=c.q}
+  D.sales.unshift({id:Date.now(),t:Date.now(),lines,total,cost});save();cart=[];renderCart();toast('تم البيع: '+fmt(total))};
+
+/* ---------- Products ---------- */
+function startEdit(id){const p=D.products.find(x=>x.id===id);editing=id;
+  document.querySelector('[data-t=prod]').click();
+  $('pTitle').textContent='تعديل منتج';$('pCode').value=p.code;$('pName').value=p.name;$('pPrice').value=p.price;$('pCost').value=p.cost;$('pStock').value=p.stock;window.scrollTo(0,0)}
+function resetForm(){editing=null;$('pTitle').textContent='منتج جديد';['pCode','pName','pPrice','pCost','pStock'].forEach(i=>$(i).value='')}
+$('pSave').onclick=()=>{
+  const code=$('pCode').value.trim(),name=$('pName').value.trim(),price=parseFloat($('pPrice').value),cost=parseFloat($('pCost').value)||0,stock=parseInt($('pStock').value)||0;
+  if(!code||!name||isNaN(price))return toast('الباركود والاسم وسعر البيع مطلوبة');
+  const dup=D.products.find(x=>x.code===code&&x.id!==editing);if(dup)return toast('هذا الباركود مسجّل لمنتج آخر');
+  if(editing){Object.assign(D.products.find(x=>x.id===editing),{code,name,price,cost,stock})}
+  else D.products.push({id:'p'+Date.now(),code,name,price,cost,stock});
+  save();resetForm();toast('تم حفظ المنتج');renderProd()};
+$('q').oninput=renderProd;
+function renderProd(){
+  const q=$('q').value.trim().toLowerCase();
+  const l=D.products.filter(p=>!q||p.name.toLowerCase().includes(q)||p.code.includes(q));
+  $('plist').innerHTML=l.length?l.map(p=>`<div class="item"><div class="n">${esc(p.name)}<small>${esc(p.code)} · بيع ${fmt(p.price)} · <span class="${p.stock<=3?'low':''}">مخزون ${p.stock}</span></small></div>
+  <button class="alt sm" data-e="${p.id}">تعديل</button><button class="del sm" data-d="${p.id}">حذف</button></div>`).join(''):'<div class="empty">لا توجد منتجات. أضف أول منتج من النموذج أعلاه.</div>';
+}
+$('plist').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.e)startEdit(b.dataset.e);
+  if(b.dataset.d&&confirm('حذف هذا المنتج؟')){D.products=D.products.filter(x=>x.id!==b.dataset.d);save();renderProd()}};
+
+/* ---------- Expenses ---------- */
+$('eSave').onclick=()=>{const d=$('eDesc').value.trim(),a=parseFloat($('eAmt').value);
+  if(!d||isNaN(a))return toast('اكتب الوصف والمبلغ');
+  D.expenses.unshift({id:Date.now(),t:Date.now(),d,a});save();$('eDesc').value='';$('eAmt').value='';renderExp()};
+function renderExp(){
+  $('elist').innerHTML=D.expenses.length?D.expenses.map(x=>`<div class="item"><div class="n">${esc(x.d)}<small>${new Date(x.t).toLocaleDateString('ar')}</small></div><b>${fmt(x.a)}</b><button class="del sm" data-x="${x.id}">حذف</button></div>`).join(''):'<div class="empty">لا توجد مصاريف مسجّلة.</div>';
+}
+$('elist').onclick=e=>{const b=e.target.closest('button');if(b&&confirm('حذف المصروف؟')){D.expenses=D.expenses.filter(x=>String(x.id)!==b.dataset.x);save();renderExp()}};
+
+/* ---------- Reports ---------- */
+$('rToday').onclick=()=>{range='today';$('rToday').className='';$('rAll').className='alt';renderRep()};
+$('rAll').onclick=()=>{range='all';$('rAll').className='';$('rToday').className='alt';renderRep()};
+function renderRep(){
+  const s0=new Date();s0.setHours(0,0,0,0);const from=range==='today'?s0.getTime():0;
+  const S=D.sales.filter(x=>x.t>=from),E=D.expenses.filter(x=>x.t>=from);
+  const rev=S.reduce((a,x)=>a+x.total,0),cost=S.reduce((a,x)=>a+x.cost,0),exp=E.reduce((a,x)=>a+x.a,0),gross=rev-cost,net=gross-exp;
+  $('rep').innerHTML=`<div class="stat"><span>عدد الفواتير</span><b>${S.length}</b></div>
+  <div class="stat"><span>المبيعات</span><b>${fmt(rev)}</b></div>
+  <div class="stat"><span>تكلفة البضاعة</span><b>${fmt(cost)}</b></div>
+  <div class="stat"><span>مجمل الربح</span><b class="${gross>=0?'pos':'neg'}">${fmt(gross)}</b></div>
+  <div class="stat"><span>المصاريف</span><b>${fmt(exp)}</b></div>
+  <div class="stat"><span>صافي الربح</span><b class="${net>=0?'pos':'neg'}">${fmt(net)}</b></div>
+  <div class="stat"><span>قيمة المخزون (بالتكلفة)</span><b>${fmt(D.products.reduce((a,p)=>a+p.cost*p.stock,0))}</b></div>`;
+  const low=D.products.filter(p=>p.stock<=3);
+  $('low').innerHTML=low.length?low.map(p=>`<div class="item"><div class="n">${esc(p.name)}</div><b class="low">${p.stock}</b></div>`).join(''):'<div class="empty">كل المنتجات متوفرة.</div>';
+  $('sales').innerHTML=S.length?S.slice(0,15).map(x=>`<div class="item"><div class="n">${new Date(x.t).toLocaleString('ar')}<small>${x.lines.map(l=>esc(l.name)+'×'+l.q).join('، ')}</small></div><b>${fmt(x.total)}</b></div>`).join(''):'<div class="empty">لا توجد فواتير في هذه الفترة.</div>';
+}
+$('reset').onclick=()=>{if(confirm('سيتم حذف كل المنتجات والفواتير والمصاريف. متأكد؟')){D={products:[],sales:[],expenses:[]};save();cart=[];render()}};
+
+function render(){renderCart();renderProd();renderExp();renderRep()}
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
